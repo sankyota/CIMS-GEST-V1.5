@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registrar Activo | CIaMS GESTOR</title>
+    <link rel="stylesheet" href="assets/styles.css">
+    <style>
+        .uppercase { text-transform: uppercase; }
+        
+        /* Estilo para alinear Título y Botón de Carga Masiva */
+        .header-flex {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        /* Estilo específico para el botón de CSV */
+        .btn-csv {
+            background-color: #28a745 !important; /* Verde Excel */
+            color: white;
+            padding: 10px 20px;
+            border-radius: 20px;
+            text-decoration: none;
+            font-size: 14px;
+            border: none;
+            cursor: pointer;
+            transition: transform 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .btn-csv:hover {
+            transform: translateY(-2px);
+            background-color: #218838 !important;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <a class="navbar-brand" href="/">
+            <div>🖥️ CIaMS GESTOR <span class="version">V1</span></div>
+        </a>
+        <div class="navbar-links">
+            <a href="/ver-activos" class="nav-link">📦 <span>Activos</span></a>
+            <a href="/consultar-empleados" class="nav-link">👥 <span>Empleados</span></a>
+            <a href="/incidencias.html" class="nav-link">⚠️ <span>Incidencias</span></a>
+            <a href="/configuracion.html" class="nav-link">⚙️ <span>Configuración</span></a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <a href="/" class="back-button"> ⬅️ Regresar</a>
+        
+        <div class="header-flex">
+            <h1 class="title" style="margin:0;">📝 REGISTRAR ACTIVO</h1>
+            <button id="btnOpenCsv" class="btn-csv">
+                🚀 Carga Masiva (.csv)
+            </button>
+        </div>
+        
+        <form id="register-form">
+            <div class="form-group">
+                <label for="ItemCode">Número de Serie (SN)</label>
+                <input type="text" id="ItemCode" name="ItemCode" placeholder="Ej: SN123456789" required>
+            </div>
+            <div class="form-group">
+                <label for="ItemName">Nombre del Activo</label>
+                <input type="text" id="ItemName" name="ItemName" placeholder="Ej: Laptop Dell Latitude" class="uppercase" required>
+            </div>
+            <div class="form-group">
+                <label for="marca">Marca</label>
+                <input type="text" id="marca" name="marca" placeholder="Ej: DELL" class="uppercase" required>
+            </div>
+            <div class="form-group">
+                <label for="modelo">Modelo</label>
+                <input type="text" id="modelo" name="modelo" placeholder="Ej: 5420" class="uppercase" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="fecha_compra">Fecha de Compra</label>
+                <input type="date" id="fecha_compra" name="fecha_compra" required>
+            </div>
+
+            <div class="form-group">
+                <label for="Price">Costo de Adquisición</label>
+                <input type="number" id="Price" name="Price" placeholder="0.00" min="0" step="0.01" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="Currency">Moneda</label>
+                <select id="Currency" name="Currency">
+                    <option value="USD">USD - Dólares</option>
+                    <option value="PEN">PEN - Soles</option>
+                </select>
+            </div>
+            <div class="button-group">
+                <button type="submit" class="btn">💾 Registrar Activo</button>
+            </div>
+        </form>
+    </div>
+
+    <div id="csvModal" class="modal-overlay" style="display: none;">
+        <div class="modal-content">
+            <span class="close-modal" id="closeCsvModal" style="cursor: pointer; float: right; font-size: 24px;">&times;</span>
+            <h3>🚀 Importación Masiva</h3>
+            <p style="font-size: 13px; color: #666; margin-bottom: 20px;">
+                Sube un archivo <b>.csv</b> con las siguientes columnas:<br>
+                <code>Serie, Nombre, Marca, Modelo, Precio, Area</code>
+            </p>
+            
+            <div style="margin: 20px 0;">
+                <input type="file" id="csvFile" accept=".csv" class="form-control" style="width: 100%; border: 1px solid #ccc; padding: 10px; border-radius: 5px;" />
+            </div>
+
+            <div class="export-options" style="display: flex; justify-content: center;">
+                <button id="btnSubirConfirmar" class="btn" style="background-color: #28a745 !important; width: 100%;">
+                    📤 Procesar Archivo
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="auth.js"></script>
+    <script src="registrar-activo.js"></script>
+    <script src="chatbot.js"></script>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", async () => {
+            // 1. Verificar Autenticación
+            if (typeof checkAuth === "function") {
+                const userData = await checkAuth();
+                if (!userData) window.location.href = "/login.html";
+            }
+
+            // 2. Lógica del Modal (Popup)
+            const csvModal = document.getElementById('csvModal');
+            const btnOpenCsv = document.getElementById('btnOpenCsv');
+            const btnCloseCsv = document.getElementById('closeCsvModal');
+            const btnSubirConfirmar = document.getElementById('btnSubirConfirmar');
+
+            // Abrir Modal
+            btnOpenCsv.onclick = () => {
+                csvModal.style.display = 'flex';
+            };
+
+            // Cerrar Modal
+            const cerrarModal = () => {
+                csvModal.style.display = 'none';
+                document.getElementById('csvFile').value = ''; // Limpiar input al cerrar
+            };
+
+            btnCloseCsv.onclick = cerrarModal;
+            
+            // Cerrar si se hace clic fuera del contenido
+            window.onclick = (e) => {
+                if (e.target == csvModal) cerrarModal();
+            };
+
+            // 3. Lógica de Subida al Backend
+            btnSubirConfirmar.onclick = async () => {
+                const input = document.getElementById('csvFile');
+                if (!input.files[0]) {
+                    return Swal.fire("Atención", "Por favor selecciona un archivo .csv primero", "warning");
+                }
+
+                // Crear FormData para enviar el archivo
+                const formData = new FormData();
+                formData.append('archivo', input.files[0]);
+
+                // Cerrar modal y mostrar loading
+                cerrarModal();
+                Swal.fire({ 
+                    title: 'Importando Activos...', 
+                    text: 'Esto puede tardar unos segundos...',
+                    allowOutsideClick: false,
+                    didOpen: () => Swal.showLoading() 
+                });
+
+                try {
+                    const token = localStorage.getItem('token');
+                    
+                    // Petición al endpoint creado en activoRoutes.js
+                    const res = await fetch('api/activos/importar', {
+                        method: 'POST',
+                        headers: { 
+                            'Authorization': `Bearer ${token}` 
+                            // Nota: NO poner Content-Type, el navegador lo pone automático con FormData boundary
+                        },
+                        body: formData
+                    });
+
+                    const data = await res.json();
+
+                    if (!res.ok) throw new Error(data.error || "Error en el servidor");
+
+                    // Mostrar Resultados
+                    let mensajeHTML = `<b>Procesados:</b> ${data.procesados}`;
+                    if (data.errores && data.errores.length > 0) {
+                        mensajeHTML += `<br><br><span style="color:red"><b>Errores (${data.errores.length}):</b></span><div style="max-height: 100px; overflow-y: auto; font-size: 12px; text-align: left; background: #f0f0f0; padding: 5px;">${data.errores.join('<br>')}</div>`;
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Importación Parcial',
+                            html: mensajeHTML,
+                            confirmButtonText: 'Entendido'
+                        });
+                    } else {
+                        Swal.fire({
+                            icon: 'success',
+                            title: '¡Éxito!',
+                            html: mensajeHTML,
+                            confirmButtonText: 'Genial'
+                        });
+                    }
+                    
+                } catch (e) {
+                    console.error(e);
+                    Swal.fire("Error de Importación", e.message, "error");
+                }
+            };
+        });
+    </script>
+</body>
+</html>
