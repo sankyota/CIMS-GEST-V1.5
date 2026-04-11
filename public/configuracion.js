@@ -1,20 +1,53 @@
 document.addEventListener("DOMContentLoaded", async () => {
-    // 1. Verificar autenticación
+    // 1. Verificar autenticación y obtener nivel de acceso
+    let isAdmin = false;
     if (typeof checkAuth === 'function') {
         const userData = await checkAuth();
-        if (!userData) window.location.href = "/login.html";
+        if (!userData) {
+            window.location.href = "/login.html";
+            return;
+        }
+        // Extraemos si es admin del objeto de usuario
+        isAdmin = userData.user?.isAdmin || false;
+    }
+    
+    // 🛡️ CONTROL VISUAL DE ADMINISTRADOR
+    // Si NO es admin, ocultamos las tarjetas de Usuarios y Auditoría
+    if (!isAdmin) {
+        const cardUsuarios = document.getElementById("card-usuarios");
+        const cardAuditoria = document.getElementById("card-auditoria");
+
+        if (cardUsuarios) cardUsuarios.style.display = "none";
+        if (cardAuditoria) cardAuditoria.style.display = "none";
+        
+        console.log("🛡️ Vista de usuario estándar: Funciones de admin ocultas.");
     }
     
     // 2. Aplicar tema guardado
     aplicarTemaGuardado();
 
-    // 3. LISTENERS (Conectamos los IDs del HTML con las funciones aquí)
+    // 3. LISTENERS (Mantenemos toda tu lógica original)
     
-    // Tarjeta Usuarios
+    // Tarjeta Usuarios (Solo se activará si la tarjeta es visible/existe)
     const cardUsuarios = document.getElementById("card-usuarios");
     if (cardUsuarios) {
         cardUsuarios.addEventListener("click", () => {
             window.location.href = 'registrar-usuario.html';
+        });
+    }
+
+    // Tarjeta Scanner/Generar QR
+    const cardQr = document.getElementById("card-qr");
+    if (cardQr) {
+        cardQr.addEventListener("click", () => {
+            window.location.href = 'generar-qr.html';
+        });
+    }
+    
+    const cardGenerarQr = document.getElementById("card-generar-qr");
+    if (cardGenerarQr) {
+        cardGenerarQr.addEventListener("click", () => {
+            window.location.href = 'generar-qr.html';
         });
     }
 
@@ -28,6 +61,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     const cardVersion = document.getElementById("card-version");
     if (cardVersion) {
         cardVersion.addEventListener("click", mostrarVersion);
+    }
+
+    // Tarjeta Auditoría
+    const cardAuditoria = document.getElementById("card-auditoria");
+    if (cardAuditoria) {
+        cardAuditoria.addEventListener("click", () => {
+            window.location.href = 'auditoria.html';
+        });
     }
 
     // Tarjeta Juegos
@@ -46,17 +87,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     const gameContainer = document.getElementById("gameContainer");
     if (gameContainer) {
         gameContainer.addEventListener("click", (e) => {
-            // JUEGO 1: SNAKE
-            if (e.target.id === "btn-snake") {
-                iniciarSnake();
-            }
-            // JUEGO 2: PONG (NUEVO)
-            if (e.target.id === "btn-pong") {
-                iniciarPong();
-            }
+            if (e.target.id === "btn-snake") iniciarSnake();
+            if (e.target.id === "btn-pong") iniciarPong();
         });
     }
 });
+
 
 // --- FUNCIONES DE LÓGICA ---
 

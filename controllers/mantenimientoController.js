@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const { registrarAccion } = require('../utils/auditoria'); // 👈 Importamos el logger
 
 // 1. Iniciar mantenimiento
 exports.iniciarMantenimiento = (req, res) => {
@@ -13,6 +14,16 @@ exports.iniciarMantenimiento = (req, res) => {
             console.error("❌ Error:", err);
             return res.status(500).json({ error: err.sqlMessage || 'Error al iniciar mantenimiento' });
         }
+
+        // 👇 AQUÍ INYECTAMOS LA AUDITORÍA 👇
+        registrarAccion(
+            req.user?.id, 
+            req.user?.username, 
+            'INICIAR_MANTENIMIENTO', 
+            `Se inició el proceso de mantenimiento para el Ticket de Incidencia #${incidencia_id}`
+        );
+        // 👆 FIN DE LA AUDITORÍA 👆
+
         res.status(201).json({ message: "✅ Mantenimiento iniciado" });
     });
 };
@@ -30,11 +41,21 @@ exports.finalizarMantenimiento = (req, res) => {
             console.error("❌ Error:", err);
             return res.status(500).json({ error: err.sqlMessage || 'Error al finalizar mantenimiento' });
         }
+
+        // 👇 AQUÍ INYECTAMOS LA AUDITORÍA 👇
+        registrarAccion(
+            req.user?.id, 
+            req.user?.username, 
+            'FINALIZAR_MANTENIMIENTO', 
+            `Se resolvió y dio por finalizado el mantenimiento del Ticket #${incidencia_id}`
+        );
+        // 👆 FIN DE LA AUDITORÍA 👆
+
         res.status(200).json({ message: "✅ Mantenimiento finalizado" });
     });
 };
 
-// 3. Obtener historial de mantenimiento
+// 3. Obtener historial de mantenimiento (Tu función original intacta)
 exports.obtenerHistorial = (req, res) => {
     db.query('CALL sp_historial_mantenimiento()', (err, results) => {
         if (err) {

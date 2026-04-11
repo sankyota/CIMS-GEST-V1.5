@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Activos Disponibles</title>
     <link rel="stylesheet" href="assets/styles.css">
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
 </head>
 <body>
     <nav class="navbar">
@@ -22,7 +23,7 @@
             ⚠️ <span>Incidencias</span>
         </a>
         <a href="/configuracion.html" class="nav-link">
-            ⚙️ <span>Configuración</span>
+            ⚙️ <span>Configuración/Tools</span>
         </a>
     </div>
 </nav>
@@ -67,7 +68,7 @@
         <th>Área</th>
         <th>N° Incidencias</th>
         <th>Asignado a</th>
-        <th>Historial</th>
+        <th>Historial/Edición</th>
         <th>Estado</th> 
     </tr>
 </thead>
@@ -100,6 +101,10 @@
     <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.5.25/dist/jspdf.plugin.autotable.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    
     <script src="auth.js"></script>
     <script src="ver-activos.js"></script>
     <script src="chatbot.js"></script>

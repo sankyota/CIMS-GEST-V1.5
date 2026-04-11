@@ -1,6 +1,7 @@
 const fs = require('fs');
 const csv = require('csv-parser');
 const db = require('../config/database');
+const { registrarAccion } = require('../utils/auditoria');
 
 // 1. Crear Activo (uno o varios)
 exports.crearActivo = (req, res, next) => {
@@ -50,6 +51,14 @@ exports.crearActivo = (req, res, next) => {
                         message: `Activos procesados: ${activos.length}. Insertados: ${insertados}. Errores: ${errores}` 
                     });
                 } else {
+                    if (insertados > 0) {
+                        registrarAccion(
+                            req.user?.id, 
+                            req.user?.username, 
+                            'CREAR_ACTIVO', 
+                            `Se registró un lote de ${insertados} activo(s). SN Referencia: ${activo.ItemCode}`
+                        );
+                    }
                     return res.status(201).json({ 
                         message: `✅ Todos los activos (${insertados}) registrados exitosamente.` 
                     });
@@ -165,13 +174,22 @@ exports.actualizarActivo = (req, res, next) => {
             console.error('❌ Error al actualizar el activo:', err);
             return res.status(500).json({ error: 'Error al actualizar el activo' });
         }
+        
         if (result.affectedRows === 0) {
             return res.status(404).json({ error: 'Activo no encontrado' });
         }
-        res.status(200).json({ message: '✅ Activo actualizado exitosamente' });
+
+
+        registrarAccion(
+            req.user?.id, 
+            req.user?.username, 
+            'EDICIÓN', 
+            `Se corrigieron los datos del activo [${ItemCode} - ${ItemName}] por error de tipeo.`
+        );
+
+        res.status(200).json({ message: '✅ Activo actualizado y auditado exitosamente' });
     });
 };
-
 // 7. Actualizar Estado (Disponible/Pérdida)
 exports.actualizarEstado = (req, res, next) => {
     const { id } = req.params;
@@ -182,7 +200,6 @@ exports.actualizarEstado = (req, res, next) => {
     }
 
     const query = 'CALL ActualizarEstadoActivo(?, ?)';
-
     db.query(query, [id, estado], (err, result) => {
         if (err) {
             console.error('❌ Error al actualizar el estado del activo:', err);
@@ -191,6 +208,20 @@ exports.actualizarEstado = (req, res, next) => {
         if (result.affectedRows === 0) {
             return res.status(404).json({ error: 'Activo no encontrado' });
         }
+
+        // 👇 MEJORA DE AUDITORÍA 👇
+        db.query('SELECT ItemCode FROM activo WHERE id = ?', [id], (errAct, resAct) => {
+            const itemCode = (!errAct && resAct.length > 0) ? resAct[0].ItemCode : `ID ${id}`;
+            
+            registrarAccion(
+                req.user?.id, 
+                req.user?.username, 
+                'CAMBIO_ESTADO', 
+                `Se cambió el estado del equipo [${itemCode}] a: [${estado.toUpperCase()}]`
+            );
+        });
+        // 👆 FIN DE LA AUDITORÍA 👆
+
         res.status(200).json({ message: '✅ Estado del activo actualizado exitosamente' });
     });
 };
@@ -210,6 +241,33 @@ exports.asignarActivo = (req, res, next) => {
             console.error('❌ Error al asignar activo:', err);
             return res.status(500).json({ error: 'Error al asignar activo' });
         }
+
+        // 👇 MEJORA DE AUDITORÍA: Traducir IDs a Nombres Reales 👇
+        const queryInfo = `
+            SELECT 
+                (SELECT ItemCode FROM activo WHERE id = ?) AS codigo_activo,
+                (SELECT nombre FROM empleado WHERE id = ?) AS nombre_empleado
+        `;
+        db.query(queryInfo, [id, empleado_id], (errInfo, results) => {
+            let detalle = `Se asignó el equipo con ID ${id} al empleado ID: ${empleado_id}`; // Fallback por defecto
+            
+            // Si la consulta fue exitosa, armamos el mensaje bonito
+            if (!errInfo && results.length > 0) {
+                const info = results[0];
+                const equipo = info.codigo_activo || `ID ${id}`;
+                const empleado = info.nombre_empleado || `ID ${empleado_id}`;
+                detalle = `Se asignó el equipo [${equipo}] al empleado: ${empleado}`;
+            }
+
+            registrarAccion(
+                req.user?.id, 
+                req.user?.username, 
+                'ASIGNAR_ACTIVO', 
+                detalle
+            );
+        });
+        // 👆 FIN DE LA AUDITORÍA 👆
+
         res.status(201).json({ message: '✅ Activo asignado exitosamente' });
     });
 };

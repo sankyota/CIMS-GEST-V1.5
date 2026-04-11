@@ -22,7 +22,7 @@
             ⚠️ <span>Incidencias</span>
         </a>
         <a href="/configuracion.html" class="nav-link">
-            ⚙️ <span>Configuración</span>
+            ⚙️ <span>Configuración/Tools</span>
         </a>
     </div>
 </nav>
@@ -59,12 +59,28 @@
     <script src="chatbot.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     <script>
-        document.addEventListener("DOMContentLoaded", async () => {
-            const userData = await checkAuth();
-            if (!userData) {
-                window.location.href = "/login.html";
-            }
-        });
-    </script>
+    document.addEventListener("DOMContentLoaded", async () => {
+        const userData = await checkAuth();
+
+        // 🛡️ VALIDACIÓN DE ROL (Nivel Administrador)
+
+        if (!userData || !userData.user.isAdmin) {
+                        Swal.fire({
+                icon: 'error',
+                title: 'Acceso Denegado',
+                text: 'No tienes permisos de administrador para crear nuevos usuarios.',
+                confirmButtonText: 'Regresar',
+                allowOutsideClick: false
+            }).then(() => {
+                // Lo mandamos a configuración o al inicio
+                window.location.href = "/configuracion.html";
+            });
+            
+            return; 
+        }
+        
+        console.log("Acceso concedido al administrador:", userData.user.username);
+    });
+</script>
 </body>
 </html>

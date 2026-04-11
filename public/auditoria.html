@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Auditoría del Sistema</title>
+    <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a class="navbar-brand" href="/"><div> 🖥️ CIaMS GESTOR <span class="version">V1</span> </div></a>
+        <div class="navbar-links">
+            <a href="/configuracion.html" class="nav-link">⚙️ <span>Configuración/Tools</span></a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <a href="/configuracion.html" class="back-button">⬅️ Regresar a Herramientas</a>
+        <h1 class="title">🕵️‍♂️ Historial de Auditoría</h1>
+
+        <div class="search-bar">
+            <input type="text" id="search-auditoria" placeholder="Buscar usuario, acción o detalle...">
+        </div>
+
+        <div class="table-container">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Fecha y Hora</th>
+                        <th>Usuario</th>
+                        <th>Acción</th>
+                        <th>Detalles</th>
+                    </tr>
+                </thead>
+                <tbody id="tabla-auditoria">
+                    <tr><td colspan="4" style="text-align: center;">Cargando historial...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script src="/auth.js"></script>
+    <script>
+    document.addEventListener("DOMContentLoaded", async () => {
+        const userData = await checkAuth();
+
+        // 🛡️ VALIDACIÓN DE ROL (Nivel Administrador)
+        if (!userData || !userData.user.isAdmin) {
+            
+            Swal.fire({
+                icon: 'error',
+                title: 'Acceso Denegado',
+                text: 'No tienes permisos de administrador para crear nuevos usuarios.',
+                confirmButtonText: 'Regresar',
+                allowOutsideClick: false
+            }).then(() => {
+
+                window.location.href = "/configuracion.html";
+            });
+            
+            return; 
+        }
+        
+        console.log("Acceso concedido al administrador:", userData.user.username);
+    });
+</script>
+    <script src="auditoria.js"></script>
+    
+</body>
+</html>

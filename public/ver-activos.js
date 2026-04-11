@@ -145,7 +145,8 @@ const loadActivos = async (filter = "") => {
                 (item.ItemName && item.ItemName.toLowerCase().includes(searchTerm)) ||
                 (item.marca && item.marca.toLowerCase().includes(searchTerm)) ||
                 (item.modelo && item.modelo.toLowerCase().includes(searchTerm)) ||
-                (item.area && item.area.toLowerCase().includes(searchTerm));
+                (item.area && item.area.toLowerCase().includes(searchTerm)) ||
+                (item.nombre_empleado && item.nombre_empleado.toLowerCase().includes(searchTerm));
 
             const coincideEstado = !estadoSeleccionado || item.estado === estadoSeleccionado;
             
@@ -182,22 +183,36 @@ const loadActivos = async (filter = "") => {
             const modelo = item.modelo || "-";
 
             let incidenciasHtml = `<span style="color: #ccc;">0</span>`;
-            if (item.total_incidencias > 0) {
-                incidenciasHtml = `<span style="color: red; font-weight: bold; font-size: 1.2em;">${item.total_incidencias} 🛠️</span>`;
-            }
-
+if (item.total_incidencias > 0) {
+    incidenciasHtml = `<button class="btn-icon btn-ia-popup" data-id="${item.id}" data-nombre="${item.ItemName}" style="color: red; font-weight: bold; font-size: 1.2em; border:none; background:transparent; cursor:pointer;" title="Predicción de vida útil">${item.total_incidencias} 🛠️</button>`;
+}
             // --- 1. PREPARAR ELEMENTOS (Estado, Propietario, Historial) ---
             
             // Selector Estado
-            const estadoSelect = document.createElement("select");
-            estadoSelect.className = "estado-select";
-            ["Disponible", "Pérdida"].forEach(estado => {
-                const option = document.createElement("option");
-                option.value = estado;
-                option.textContent = estado;
-                if (item.estado === estado) option.selected = true;
-                estadoSelect.appendChild(option);
-            });
+
+const estadoSelect = document.createElement("select");
+estadoSelect.className = "estado-select";
+
+// Usamos un objeto para mapear Valor -> Etiqueta Visual
+const estados = [
+    { valor: "Disponible", etiqueta: "Disponible" },
+    { valor: "Pérdida", etiqueta: "No disponible" } // Aquí ocurre la magia
+];
+
+estados.forEach(itemEstado => {
+    const option = document.createElement("option");
+    
+    // Lo que se guarda internamente (Pérdida)
+    option.value = itemEstado.valor; 
+    
+    // Lo que el usuario ve en pantalla (No disponible)
+    option.textContent = itemEstado.etiqueta; 
+    
+    // La comparación lógica sigue funcionando con el valor original
+    if (item.estado === itemEstado.valor) option.selected = true;
+    
+    estadoSelect.appendChild(option);
+});
             const btnSaveEstado = document.createElement("button");
             btnSaveEstado.textContent = "💾";
             btnSaveEstado.className = "btn-icon btn-blue";
@@ -231,8 +246,15 @@ const loadActivos = async (filter = "") => {
             const btnHistorial = document.createElement("button");
             btnHistorial.innerHTML = "📜";
             btnHistorial.className = "btn-icon btn-gray";
+            btnHistorial.title = "Ver Historial";
             btnHistorial.onclick = () => verHistorial(item.id, item.ItemName);
 
+            //Botón Editar
+            const btnEditar = document.createElement("button");
+            btnEditar.innerHTML = "✏️";
+            btnEditar.className = "btn-icon btn-blue";
+            btnEditar.title = "Editar datos por error de tipeo";
+            btnEditar.onclick = () => abrirModalEditarActivo(item);
             // --- 2. CONSTRUIR FILA ---
             const row = document.createElement("tr");
 
@@ -249,7 +271,7 @@ const loadActivos = async (filter = "") => {
                 <td class="text-center">${incidenciasHtml}</td>
             `;
 
-            // --- 3. AGREGAR CELDAS INTERACTIVAS (EN EL NUEVO ORDEN) ---
+            // --- CELDAS INTERACTIVAS ---
 
             // A) Columna Asignado a
             const tdAsignacion = document.createElement("td");
@@ -266,13 +288,15 @@ const loadActivos = async (filter = "") => {
             }
             row.appendChild(tdAsignacion);
 
-            // B) Columna Historial
-            const tdHistorial = document.createElement("td");
-            tdHistorial.style.textAlign = "center";
-            tdHistorial.appendChild(btnHistorial);
-            row.appendChild(tdHistorial);
+            // B) Columna Historial y Edición
+            const tdAcciones = document.createElement("td");
+            tdAcciones.style.textAlign = "center";
+            tdAcciones.style.whiteSpace = "nowrap"; 
+            tdAcciones.appendChild(btnHistorial);
+            tdAcciones.appendChild(btnEditar); 
+            row.appendChild(tdAcciones);
 
-            // C) Columna Estado (AHORA AL FINAL)
+            // C) Columna Estado 
             const tdEstado = document.createElement("td");
             const divEstado = document.createElement("div");
             divEstado.style.display = "flex";
@@ -282,10 +306,14 @@ const loadActivos = async (filter = "") => {
             divEstado.appendChild(btnSaveEstado);
             tdEstado.appendChild(divEstado);
             row.appendChild(tdEstado);
-
-            // Agregar fila a la tabla
             tbody.appendChild(row);
         });
+
+        $('.propietario-select').select2({
+        placeholder: "Buscar empleado...",
+        width: '180px',
+        allowClear: true
+    });
 
     } catch (error) {
         console.error("❌ Error al cargar activos:", error);
@@ -387,7 +415,7 @@ async function exportarPDF() {
             columnStyles: {
                 0: { cellWidth: 25 }, // Serie
                 1: { cellWidth: 25 }, // Equipo
-                7: { cellWidth: 35 }  // Asignado a (Más espacio para el nombre)
+                7: { cellWidth: 35 }  // Asignado a
             }
         });
 
@@ -398,14 +426,13 @@ async function exportarPDF() {
     }
 }
 
-// --- EXPORTAR A EXCEL (CON ASIGNADO A Y FORMATO CORRECTO) ---
+// --- EXPORTAR A EXCEL  ---
 async function exportarExcel() {
     try {
         const response = await fetch(API_URL, { headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` } });
         const activos = await response.json();
         
-        // Aplicamos los mismos filtros que en pantalla (Opcional, si quieres exportar solo lo que ves)
-        // Si quieres exportar TODO siempre, puedes borrar este bloque de filtros.
+        //  mismos filtros que en pantalla 
         const estVal = estadoFilter ? estadoFilter.value : "";
         const asigVal = asignadoFilter ? asignadoFilter.value : "";
         const areaVal = areaFilter ? areaFilter.value : "";
@@ -433,16 +460,16 @@ async function exportarExcel() {
                 a.estado || "-",
                 a.area || "Sin Área",
                 a.total_incidencias || 0,
-                a.nombre_empleado || "No Asignado", // ✅ NUEVO CAMPO AGREGADO
+                a.nombre_empleado || "No Asignado", 
                 a.Currency || "USD",
-                parseFloat(a.Price) || 0.00 // ✅ Importante: Número puro para que Excel funcione bien
+                parseFloat(a.Price) || 0.00 //  Número puro para que Excel funcione bien
             ])
         ];
 
         const wb = XLSX.utils.book_new();
         const ws = XLSX.utils.aoa_to_sheet(rows);
 
-        // (Opcional) Ajustar ancho de columnas para que se vea bonito al abrir
+        // Ajustar ancho de columnas para que se vea bonito al abrir
         const wscols = [
             {wch: 15}, // Código
             {wch: 20}, // Nombre
@@ -506,7 +533,7 @@ document.addEventListener("DOMContentLoaded", () => {
     setupModal();
 });
 
-// --- VER HISTORIAL (SOLO FECHA Y EMPLEADO) ---
+// --- VER HISTORIAL  ---
 async function verHistorial(id, nombre) {
     try {
         Swal.fire({ title: 'Cargando historial...', didOpen: () => Swal.showLoading() });
@@ -536,10 +563,7 @@ async function verHistorial(id, nombre) {
         } else {
             // 2. Filas con SOLO Fecha y Nombre
             data.forEach(mov => {
-                const desde = mov.fecha_asignacion 
-                    ? new Date(mov.fecha_asignacion).toLocaleDateString() 
-                    : "-";
-                
+                const desde = mov.fecha_asignacion ? mov.fecha_asignacion.split("T")[0] : "-";
                 html += `<tr style="border-bottom: 1px solid #eee;">
                             <td style="padding:8px; color:#555;">${desde}</td>
                             <td style="padding:8px; font-weight:bold;">${mov.nombre_empleado || "Desconocido"}</td>
@@ -559,3 +583,198 @@ async function verHistorial(id, nombre) {
         Swal.fire("Error", "No se pudo cargar el historial", "error");
     }
 }
+
+async function predecirVidaUtil(activoId, nombreActivo) {
+    Swal.fire({ 
+        title: '🤖 Generando Perfil de Salud...', 
+        text: 'La IA está analizando el historial completo del equipo.',
+        didOpen: () => Swal.showLoading() 
+    });
+
+    try {
+        const response = await fetch(`/api/predecir-vida/${activoId}`, {
+            headers: getAuthHeaders()
+        });
+        
+        if (!response.ok) throw new Error("Error de red");
+        const data = await response.json();
+        
+        // Armar el HTML de la lista de incidencias
+        let listaHtml = '<ul style="text-align: left; font-size: 13px; max-height: 180px; overflow-y: auto; padding-left: 15px; margin-bottom: 15px; list-style-type: none;">';
+        
+        if (data.incidencias && data.incidencias.length > 0) {
+            data.incidencias.forEach(inc => {
+                const colorBadge = inc.estado === 'Solucionado' ? '#28a745' : '#ffc107';
+                const textColor = inc.estado === 'Solucionado' ? 'white' : 'black';
+                const icono = inc.estado === 'Solucionado' ? '✅' : '⏳';
+                
+                listaHtml += `
+                    <li style="margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 8px;">
+                        <b>${inc.fecha_reporte}</b>: ${inc.descripcion} <br>
+                        <span style="display:inline-block; margin-top:4px; background:${colorBadge}; color:${textColor}; padding:2px 8px; border-radius:10px; font-size:10px; font-weight:bold;">
+                            ${icono} ${inc.estado} ${inc.estado === 'Solucionado' ? `(Cierre: ${inc.fecha_solucion})` : ''}
+                        </span>
+                    </li>
+                `;
+            });
+        } else {
+            listaHtml += '<li><i>No hay incidencias registradas.</i></li>';
+        }
+        listaHtml += '</ul>';
+
+        // Lanzar el popup final
+        Swal.fire({
+            title: `Perfil de Salud: ${nombreActivo}`,
+            icon: 'info',
+            width: '80%', // Aumentamos el ancho al 80% de la pantalla o un valor fijo como '900px'
+            customClass: {
+                container: 'my-swal-container'
+            },
+            html: `
+                <div style="text-align:left; padding: 10px;">
+                    <h4 style="font-size: 18px; margin-bottom: 15px; color:#2d3e50; border-bottom: 2px solid #eee; padding-bottom: 5px;">
+                        📋 Historial de Incidencias Detallado
+                    </h4>
+                    
+                    <div style="background: white; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 20px;">
+                        ${listaHtml}
+                    </div>
+
+                    <h4 style="font-size: 18px; margin-bottom: 10px; color:#6f42c1;">
+                        🔮 Análisis Predictivo IA
+                    </h4>
+                    <div style="background:#f0f4f8; padding:20px; border-left:5px solid #6f42c1; border-radius:4px; font-size: 16px; line-height: 1.6; color: #333;">
+                        ${data.prediccion}
+                    </div>
+                </div>
+            `,
+            confirmButtonColor: '#6f42c1',
+            confirmButtonText: 'Cerrar Perfil de Salud',
+            allowOutsideClick: false
+        });
+    } catch (error) {
+        Swal.fire("Error", "No se pudo cargar el perfil de salud.", "error");
+    }
+}
+
+
+async function abrirModalEditarActivo(item) {
+    const fechaFormat = item.fecha_compra ? item.fecha_compra.split('T')[0] : '';
+
+    const { value: formValues } = await Swal.fire({
+        title: '✏️ Editar Datos del Activo',
+        width: '650px', 
+        html: `
+            <div style="text-align: left; font-size: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 15px;">
+                
+                <div style="grid-column: span 2;">
+                    <label>Código del Producto:</label>
+                    <input id="swal-itemcode" class="swal2-input" style="width: 100%; margin: 0; text-transform: uppercase;" value="${item.ItemCode || ''}">
+                </div>
+                
+                <div style="grid-column: span 2;">
+                    <label>Nombre del Activo:</label>
+                    <input id="swal-name" class="swal2-input" style="width: 100%; margin: 0; text-transform: uppercase;" value="${item.ItemName || ''}">
+                </div>
+                
+                <div>
+                    <label>Marca:</label>
+                    <input id="swal-marca" class="swal2-input" style="width: 100%; margin: 0; text-transform: uppercase;" value="${item.marca || ''}">
+                </div>
+                
+                <div>
+                    <label>Modelo:</label>
+                    <input id="swal-modelo" class="swal2-input" style="width: 100%; margin: 0; text-transform: uppercase;" value="${item.modelo || ''}">
+                </div>
+                
+                <div>
+                    <label>Fecha de Compra:</label>
+                    <input id="swal-fecha" type="date" class="swal2-input" style="width: 100%; margin: 0;" value="${fechaFormat}">
+                </div>
+
+                <div style="display: flex; gap: 10px;">
+                    <div style="flex: 1;">
+                        <label>Precio:</label>
+                        <input id="swal-precio" type="number" step="0.01" class="swal2-input" style="width: 100%; margin: 0;" value="${item.Price || 0}">
+                    </div>
+                    <div style="flex: 1;">
+                        <label>Moneda:</label>
+                        <select id="swal-moneda" class="swal2-input" style="width: 100%; margin: 0; padding: 0 10px;">
+                            <option value="Soles" ${item.Currency === 'Soles' || item.Currency === 'SOL' ? 'selected' : ''}>Soles</option>
+                            <option value="Dolares" ${item.Currency === 'Dolares' || item.Currency === 'USD' ? 'selected' : ''}>Dólares</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+        `,
+        focusConfirm: false,
+        showCancelButton: true,
+        confirmButtonText: '💾 Guardar Cambios',
+        cancelButtonText: 'Cancelar',
+        preConfirm: () => {
+            return {
+                // DATOS EDITABLES (
+                ItemCode: document.getElementById('swal-itemcode').value.trim().toUpperCase(),
+                ItemName: document.getElementById('swal-name').value.trim().toUpperCase(),
+                marca: document.getElementById('swal-marca').value.trim().toUpperCase(),
+                modelo: document.getElementById('swal-modelo').value.trim().toUpperCase(),
+                fecha_compra: document.getElementById('swal-fecha').value || null,
+                Price: document.getElementById('swal-precio').value,
+                Currency: document.getElementById('swal-moneda').value,
+                
+                // DATOS INTOCABLES 
+                estado: item.estado,
+                BarCode: item.BarCode, // El código de barras físico del escáner sigue protegido
+                QuantityOnStock: item.QuantityOnStock,
+                ItemsGroupCode: item.ItemsGroupCode,
+                FechaBaja: item.FechaBaja,
+                MotivoBaja: item.MotivoBaja
+            }
+        }
+    });
+
+    // Si el usuario confirma guardar
+    if (formValues) {
+        try {
+            Swal.fire({ title: 'Actualizando...', didOpen: () => Swal.showLoading() });
+            
+            const response = await fetch(`/api/activos/${item.id}`, {
+                method: 'PUT',
+                headers: getAuthHeaders(),
+                body: JSON.stringify(formValues)
+            });
+
+            if (!response.ok) throw new Error("Error al actualizar");
+
+            Swal.fire({
+                icon: 'success',
+                title: '¡Actualizado!',
+                text: 'El activo ha sido corregido exitosamente.',
+                timer: 1500,
+                showConfirmButton: false
+            });
+            
+            loadActivos(document.getElementById("search") ? document.getElementById("search").value.trim() : ""); 
+
+        } catch (error) {
+            console.error("Error al editar:", error);
+            Swal.fire('Error', 'No se pudo actualizar el activo', 'error');
+        }
+    }
+}
+
+
+
+
+tbody.addEventListener('click', (e) => {
+    const btnIA = e.target.closest('.btn-ia-popup');
+    if (btnIA) {
+        const activoId = btnIA.getAttribute('data-id');
+        const nombreActivo = btnIA.getAttribute('data-nombre');
+        predecirVidaUtil(activoId, nombreActivo);
+    }
+});
+
+
+
+

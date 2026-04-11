@@ -30,7 +30,7 @@ const usuarioRoutes = require('./routes/usuarioRoutes');
 const mantenimientoRoutes = require('./routes/mantenimientoRoutes');
 const asignacionesRoutes = require('./routes/asignacionesRoutes');
 const loginRoutes = require('./routes/loginRoutes');
-
+const auditoriaRoutes = require('./routes/auditoriaRoutes');
 // Middleware de seguridad (debe ir primero)
 app.use(helmet({
     // CSP configurado para producción, desactivado en desarrollo para facilitar la integración de herramientas como Hot Reload
@@ -80,7 +80,8 @@ app.use('/api', authenticateToken, [
     usuarioRoutes,
     mantenimientoRoutes,
     asignacionesRoutes,
-    iaRoutes
+    iaRoutes,
+    auditoriaRoutes
 ]);
 
 // Ruta para obtener datos del usuario actual
@@ -124,7 +125,9 @@ app.get('/registrar-empleado', authenticateToken, requireAdmin, (req, res) => {
 app.get('/registrar-usuario', authenticateToken, requireAdmin, (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'registrar-usuario.html'));
 });
-
+app.get('/auditoria.html', authenticateToken, requireAdmin, (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'auditoria.html'));
+});
 // Manejo de errores (debe ir al final, después de todas las rutas)
 
 app.use(notFoundHandler);

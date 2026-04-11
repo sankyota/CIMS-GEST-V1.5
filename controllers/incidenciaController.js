@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const { registrarAccion } = require('../utils/auditoria');
 
 // 1. Crear una nueva incidencia
 exports.crearIncidencia = (req, res) => {
@@ -22,6 +23,16 @@ exports.crearIncidencia = (req, res) => {
 
         // Obtener el ID generado (ajuste seguro para obtener el ID devuelto por el SP)
         const incidencia_id = result[0][0].incidencia_id;
+
+        // 👇 AQUÍ INYECTAMOS LA AUDITORÍA 👇
+        registrarAccion(
+            req.user?.id, 
+            req.user?.username, 
+            'REGISTRAR_INCIDENCIA', 
+            `Se reportó una nueva incidencia (Ticket #${incidencia_id}) para el activo ID: ${activo_id}`
+        );
+        // 👆 FIN DE LA AUDITORÍA 👆
+
         res.status(201).json({ message: "✅ Incidencia creada exitosamente", id: incidencia_id });
     });
 };

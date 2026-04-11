@@ -1,5 +1,5 @@
 const db = require('../config/database');
-
+const { registrarAccion } = require('../utils/auditoria');
 // 1. Obtener todos los empleados
 exports.obtenerEmpleados = (req, res) => {
     db.query('CALL sp_obtener_empleados()', (err, results) => {
@@ -48,7 +48,18 @@ exports.crearEmpleado = (req, res) => {
             console.error('❌ Error al registrar empleado:', err);
             return res.status(500).json({ error: 'Error al registrar el empleado' });
         }
+        
         const empleado_id = result[0][0].empleado_id;
+
+        // 👇 AQUÍ INYECTAMOS LA AUDITORÍA 👇
+        registrarAccion(
+            req.user?.id, 
+            req.user?.username, 
+            'CREAR_EMPLEADO', 
+            `Se registró al empleado ${nombre.toUpperCase()} con el código: ${codigo.toUpperCase()}`
+        );
+        // 👆 FIN DE LA AUDITORÍA 👆
+
         res.status(201).json({
             message: '✅ Empleado y asignación registrados correctamente.',
             empleado_id
@@ -86,6 +97,15 @@ exports.actualizarEmpleado = (req, res) => {
                 console.error("❌ Error al actualizar área del empleado:", errArea);
                 // No fallamos la respuesta principal, pero logueamos el error
             }
+            
+            // 👇 AQUÍ INYECTAMOS LA AUDITORÍA 👇
+            registrarAccion(
+                req.user?.id, 
+                req.user?.username, 
+                'MODIFICAR_EMPLEADO', 
+                `Se actualizaron los datos/área del empleado ID: ${id} (${nombre.toUpperCase()})`
+            );
+            // 👆 FIN DE LA AUDITORÍA 👆
             
             res.json({ message: "✅ Empleado y área actualizados correctamente" });
         });

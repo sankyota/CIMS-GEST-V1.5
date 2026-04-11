@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const { registrarAccion } = require('../utils/auditoria'); // 👈 Importamos el logger
 
 // 1. Reasignar activo (Cierra anterior y crea nueva)
 exports.reasignarActivo = (req, res) => {
@@ -17,6 +18,15 @@ exports.reasignarActivo = (req, res) => {
             console.error("❌ Error al reasignar activo:", err);
             return res.status(500).json({ error: "Error al reasignar activo" });
         }
+
+        // 👇 AQUÍ INYECTAMOS LA AUDITORÍA 👇
+        registrarAccion(
+            req.user?.id, 
+            req.user?.username, 
+            'REASIGNAR_ACTIVO', 
+            `Se asignó/reasignó el activo ID: ${activo_id} al empleado ID: ${empleado_id} en el área ID: ${area_id}`
+        );
+        // 👆 FIN DE LA AUDITORÍA 👆
 
         res.status(201).json({ message: "✅ Activo asignado o reasignado correctamente" });
     });
@@ -38,6 +48,16 @@ exports.asignarEmpleadoArea = (req, res) => {
             console.error("❌ Error al asignar área:", err);
             return res.status(500).json({ error: 'Error al asignar el área al empleado' });
         }
+
+        // 👇 AQUÍ INYECTAMOS LA AUDITORÍA 👇
+        registrarAccion(
+            req.user?.id, 
+            req.user?.username, 
+            'ASIGNAR_AREA', 
+            `Se vinculó al empleado ID: ${empleado_id} con el área ID: ${area_id}`
+        );
+        // 👆 FIN DE LA AUDITORÍA 👆
+
         res.status(200).json({ message: "✅ Asignación procesada correctamente" });
     });
 };
@@ -61,6 +81,15 @@ exports.actualizarActivoEnAsignacion = (req, res) => {
         if (result.affectedRows === 0) {
             return res.status(404).json({ error: 'No se encontró una asignación válida para actualizar' });
         }
+
+        // 👇 AQUÍ INYECTAMOS LA AUDITORÍA 👇
+        registrarAccion(
+            req.user?.id, 
+            req.user?.username, 
+            'ACTUALIZAR_ASIGNACION', 
+            `Se actualizó el equipo asignado al empleado ID: ${empleado_id}. Nuevo activo ID: ${activo_id}`
+        );
+        // 👆 FIN DE LA AUDITORÍA 👆
 
         res.status(200).json({ message: '✅ activo_id actualizado correctamente' });
     });

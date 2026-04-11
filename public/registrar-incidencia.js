@@ -43,7 +43,9 @@ const loadActivosDropdown = async () => {
         $('#ItemCode').select2({
             placeholder: "Escriba para buscar...",
             allowClear: true,
-            width: '100%' // Asegura que ocupe todo el ancho
+            width: '100%',
+            containerCssClass: "select2-activos-custom", 
+            dropdownCssClass: "dropdown-activos-custom"
         });
 
         // --- IMPORTANTE: RE-VINCULAR EL EVENTO CHANGE ---
